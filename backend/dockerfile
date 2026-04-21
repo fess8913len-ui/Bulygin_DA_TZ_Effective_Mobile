@@ -1,0 +1,30 @@
+ARG PYTHON_IMAGE
+ARG BACKEND_PORT
+FROM ${PYTHON_IMAGE} AS builder
+WORKDIR /app
+
+COPY app.py .
+
+RUN addgroup --system --gid 1001 appgroup && \
+    adduser --system --uid 1001 --gid 1001 appuser
+
+
+FROM ${PYTHON_IMAGE}
+
+WORKDIR /app
+
+
+COPY --from=builder /app/app.py .
+COPY --from=builder /etc/passwd /etc/passwd
+COPY --from=builder /etc/group /etc/group
+
+USER appuser
+ARG BACKEND_PORT
+
+EXPOSE ${BACKEND_PORT}
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:${BACKEND_PORT}/')" || exit 1
+
+CMD ["python", "-u", "app.py"]
